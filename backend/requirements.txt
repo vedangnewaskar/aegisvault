@@ -7,7 +7,8 @@ pytest
 httpx
 google-api-python-client
 google-auth-httplib2
-google-auth-oauthlibkeyring
+google-auth-oauthlib
+keyring
 sqlcipher3==0.6.5
 argon2-cffi
 cryptography
