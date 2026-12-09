@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../core/network/backend_status_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -373,6 +374,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildWelcome(),
+
+              const SizedBox(height: 18),
+
+              const BackendStatusCard(),
 
               const SizedBox(height: 26),
 

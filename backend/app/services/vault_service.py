@@ -394,53 +394,66 @@ def lock_vault(key_manager: KeyManager) -> None:
     key_manager.lock()
 
 
-def test_lock_vault_clears_active_key(tmp_path):
-    metadata_path = tmp_path / "vault.json"
 
-    initialize_vault("test-password-123", metadata_path)
+def get_vault_metadata_status(
+    metadata_path: Path | None = None,
+) -> dict:
+    """Return non-secret vault setup metadata."""
 
-    manager = KeyManager()
-
-    unlock_vault(
-        "test-password-123",
-        manager,
-        metadata_path,
+    path = (
+        Path(metadata_path)
+        if metadata_path is not None
+        else _default_metadata_path()
     )
 
-    assert manager.is_unlocked is True
+    if not path.exists():
+        return {
+            "initialized": False,
+            "recovery_key_confirmed": False,
+            "database_initialized": False,
+        }
 
-    lock_vault(manager)
+    with path.open("r", encoding="utf-8") as file:
+        metadata = json.load(file)
 
-    assert manager.is_unlocked is False
+    if metadata.get("format_version") != FORMAT_VERSION:
+        raise ValueError("Unsupported vault format version.")
+
+    return {
+        "initialized": True,
+        "recovery_key_confirmed": bool(
+            metadata.get("recovery_key_confirmed", False)
+        ),
+        "database_initialized": bool(
+            metadata.get("database_initialized", False)
+        ),
+    }
 
 
-def test_locked_vault_cannot_derive_subkeys(tmp_path):
-    metadata_path = tmp_path / "vault.json"
+def mark_database_initialized(
+    metadata_path: Path | None = None,
+) -> None:
+    """Persist database setup completion after migrations succeed."""
 
-    initialize_vault("test-password-123", metadata_path)
-
-    manager = KeyManager()
-
-    unlock_vault(
-        "test-password-123",
-        manager,
-        metadata_path,
+    path = (
+        Path(metadata_path)
+        if metadata_path is not None
+        else _default_metadata_path()
     )
 
-    lock_vault(manager)
+    if not path.exists():
+        raise FileNotFoundError("AegisVault has not been initialized.")
 
-    with pytest.raises(RuntimeError, match="Vault is locked"):
-        manager.derive_subkey("database")
+    with path.open("r", encoding="utf-8") as file:
+        metadata = json.load(file)
 
+    if metadata.get("format_version") != FORMAT_VERSION:
+        raise ValueError("Unsupported vault format version.")
 
-def test_lock_does_not_delete_vault_metadata(tmp_path):
-    metadata_path = tmp_path / "vault.json"
+    if not metadata.get("recovery_key_confirmed", False):
+        raise ValueError("Recovery key must be confirmed first.")
 
-    initialize_vault("test-password-123", metadata_path)
+    updated_metadata = dict(metadata)
+    updated_metadata["database_initialized"] = True
 
-    manager = KeyManager()
-    unlock_vault("test-password-123", manager, metadata_path)
-
-    lock_vault(manager)
-
-    assert metadata_path.exists()
+    _replace_metadata(updated_metadata, path)
